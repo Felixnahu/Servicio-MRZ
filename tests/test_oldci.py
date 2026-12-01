@@ -219,25 +219,46 @@ def test_upside_down_card_is_straightened_before_the_first_ocr_pass(monkeypatch)
     assert seen[0] is True
 
 
-def test_upright_card_relocates_the_flipped_photo_when_the_vote_confirms_it(monkeypatch):
-    """Al reves: se gira la FOTO y se vuelve a localizar (mejor recorte que girar la tarjeta)."""
+def _flipped_setup(monkeypatch, located=True):
     upside = np.full((40, 60, 3), 10, np.uint8)
     straight = np.full((40, 60, 3), 20, np.uint8)
-    prepared = {}
-
-    def fake_prepare(img):
-        out = straight if img[0, 0, 0] == 99 else upside  # 99 marca la foto ya girada
-        prepared[id(out)] = img
-        return out
-
     photo = np.zeros((40, 60, 3), np.uint8)
     flipped = photo.copy()
-    flipped[:] = 99
-    monkeypatch.setattr(oldci.visual, "_prepare", fake_prepare)
+    flipped[:] = 99  # marca la foto ya girada
+
+    def fake_prepare_located(img):
+        return (straight if img[0, 0, 0] == 99 else upside), located
+
+    monkeypatch.setattr(oldci.visual, "_prepare", lambda img: fake_prepare_located(img)[0])
+    monkeypatch.setattr(oldci.visual, "_prepare_located", fake_prepare_located)
     monkeypatch.setattr(oldci.cv2, "rotate", lambda img, code: flipped)
-    votes = iter([(True, 1.0), (False, 1.0)])  # 1.a tarjeta al reves; la re-localizada, derecha
+    return photo, straight
+
+
+def test_upright_card_relocates_the_flipped_photo_when_the_vote_is_firm(monkeypatch):
+    """Al reves con voto firme: se gira la FOTO y se vuelve a localizar, sin votar otra vez."""
+    photo, straight = _flipped_setup(monkeypatch)
+    votes = iter([(True, 1.0)])  # una sola votacion: la de la 1.a tarjeta
     monkeypatch.setattr(oldci.orientation, "assess", lambda engine, c: next(votes))
     assert oldci._upright_card(object(), photo) is straight
+
+
+def test_upright_card_verifies_the_relocated_card_when_the_vote_is_weak(monkeypatch):
+    """Voto flojo: la re-localizada se verifica con otra votacion antes de aceptarla."""
+    photo, straight = _flipped_setup(monkeypatch)
+    votes = iter([(True, 0.3), (False, 0.9)])
+    monkeypatch.setattr(oldci.orientation, "assess", lambda engine, c: next(votes))
+    assert oldci._upright_card(object(), photo) is straight
+    assert next(votes, None) is None  # se usaron las dos
+
+
+def test_upright_card_does_not_trust_a_relocation_that_found_no_card(monkeypatch):
+    """Sin tarjeta re-localizada (imagen de respaldo) se verifica aunque el voto sea firme."""
+    photo, _ = _flipped_setup(monkeypatch, located=False)
+    votes = iter([(True, 1.0), (True, 1.0)])  # la re-localizada tambien sale al reves
+    monkeypatch.setattr(oldci.orientation, "assess", lambda engine, c: next(votes))
+    oldci._upright_card(object(), photo)
+    assert next(votes, None) is None
 
 
 def test_a_passport_page_is_never_an_old_ci_back():

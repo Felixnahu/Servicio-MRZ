@@ -229,6 +229,9 @@ def _read_variant(
             with_elastic=True,
         )
         confidence = float(np.mean([d.confidence for d in decoded]))
+        # solo conteos (nunca el texto): una MRZ real trae muchos '<' de relleno; texto comun, pocos
+        fillers = [d.text.count("<") for d in decoded]
+        trace.add("hipotesis", lineas=count, conf=round(confidence, 2), rellenos=fillers)
         natural = index == 0 or (index == 1 and len(segs) >= 3)  # lineas reales, no inferidas
         weight = PREFERRED_BONUS if count == prefer_lines else 1.0
         if (

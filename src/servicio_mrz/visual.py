@@ -12,6 +12,7 @@ equivocado sin que nada lo detecte; por eso el resultado va marcado `source: "oc
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass
 from datetime import date
@@ -322,17 +323,52 @@ def _with_spaces(text: str, char_boxes: list, chars: list, gap: float = WORD_GAP
     return "".join(out)
 
 
+_native = threading.local()
+
+
+def _allow_native_detection(engine: Any) -> None:
+    """RapidOCR agranda toda imagen cuyo lado menor mida < 736 px hasta llegar a 736
+    (`limit_type: min`): una franja de 1024x204 se procesaba como 3700x736 (3.6x de aumento) para
+    leer texto que ya se lee bien al tamano original. Medido: la deteccion era el 80 % de la
+    lectura de una franja. Con `native_det=True` (hilo actual) la deteccion usa el tamano
+    original: 4.4x mas rapido, mismo resultado en las fotos probadas. El resto no cambia.
+    """
+    detector = engine.text_det
+    if getattr(detector, "_native_patched", False):
+        return
+    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+
+    original = detector.get_preprocess
+
+    def get_preprocess(max_wh: int):
+        if getattr(_native, "on", False):  # 'max' no agranda: solo reduce lo muy grande
+            side = 960 if max_wh < 960 else 1500 if max_wh < 1500 else 2000
+            return DetPreProcess(side, "max", detector.mean, detector.std)
+        return original(max_wh)
+
+    detector.get_preprocess = get_preprocess
+    detector._native_patched = True
+
+
 def read_boxes(
-    engine: Any, img: np.ndarray, use_cls: bool = True
+    engine: Any, img: np.ndarray, use_cls: bool = True, native_det: bool = False
 ) -> tuple[list[Box], float, float]:
     """OCR general (deteccion + reconocimiento) y cajas de texto en coordenadas de `img`.
 
     `use_cls=False` omite el clasificador de giro de cada caja (texto siempre derecho): con las
     plantillas fijas da el mismo resultado en ~1/3 del tiempo (medido en carnets antiguos).
     """
-    with trace.span("ocr_completo", ancho=int(img.shape[1]), alto=int(img.shape[0])) as t:
-        result, _ = engine(img, return_word_box=True, use_cls=use_cls)
-        t["cajas"] = len(result or [])
+    if native_det:
+        _allow_native_detection(engine)
+    _native.on = native_det
+    try:
+        with trace.span(
+            "ocr_completo", ancho=int(img.shape[1]), alto=int(img.shape[0]), nativo=native_det
+        ) as t:
+            result, _ = engine(img, return_word_box=True, use_cls=use_cls)
+            t["cajas"] = len(result or [])
+    finally:
+        _native.on = False
     trace.count("ocr_completo")
     boxes = []
     for item in result or []:
@@ -350,6 +386,11 @@ def read_boxes(
 
 def _prepare(img: np.ndarray) -> np.ndarray:
     """Tarjeta enderezada si se localiza; si ya es un recorte, entero; si no, reducida."""
+    return _prepare_located(img)[0]
+
+
+def _prepare_located(img: np.ndarray) -> tuple[np.ndarray, bool]:
+    """Igual que `_prepare`, y si la imagen salio de localizar una tarjeta (no de un respaldo)."""
     from servicio_mrz import cardfinder
 
     try:
@@ -364,14 +405,14 @@ def _prepare(img: np.ndarray) -> np.ndarray:
         except Exception:
             again = None
         if again is not None:
-            return cardfinder.warp_card(upside, again).image
+            return cardfinder.warp_card(upside, again).image, True
     if located is not None:
-        return cardfinder.warp_card(img, located).image
+        return cardfinder.warp_card(img, located).image, True
     whole = cardfinder.whole_image_as_card(img)
     if whole is not None:
-        return whole.image
+        return whole.image, False
     scale = min(1.0, 1024 / max(img.shape[:2]))
-    return img if scale == 1.0 else cv2.resize(img, None, fx=scale, fy=scale)
+    return (img if scale == 1.0 else cv2.resize(img, None, fx=scale, fy=scale)), False
 
 
 def read_image(engine: Any, img: np.ndarray) -> dict[str, Any] | None:

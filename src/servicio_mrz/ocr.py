@@ -297,7 +297,7 @@ class MrzReader:
         card, decisive = oldci.upright(engine, img)
         for rot in (card,) if decisive else (card, cv2.rotate(card, cv2.ROTATE_180)):
             band = rot[: int(0.3 * rot.shape[0])]
-            boxes, width, _ = visual.read_boxes(engine, band, use_cls=False)
+            boxes, width, _ = visual.read_boxes(engine, band, use_cls=False, native_det=True)
             if any(birthplace._is_label(b.text) for b in boxes):
                 return birthplace.from_new_boxes(boxes, width)
         return None
@@ -387,7 +387,12 @@ class MrzReader:
                 again = None
             if again is not None:
                 retry = cardfinder.warp_card(upside, again)
-                retry_flipped, retry_firmness = orientation.assess(engine, retry.image)
+                if firmness >= orientation.DECISIVE_RATIO:
+                    # Voto firme: el de la tarjeta girada 180 grados sale SIEMPRE opuesto (medido en
+                    # 290 fotos). No se vuelve a votar: ~1.2 s en el totem por foto al reves.
+                    retry_flipped, retry_firmness = False, firmness
+                else:
+                    retry_flipped, retry_firmness = orientation.assess(engine, retry.image)
                 if retry_flipped is False:
                     img, located, warped = upside, again, retry
                     frame_flipped, flipped, firmness = not frame_flipped, False, retry_firmness

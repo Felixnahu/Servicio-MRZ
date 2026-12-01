@@ -201,7 +201,9 @@ def upright(engine: Any, img: np.ndarray) -> tuple[np.ndarray, bool]:
     if not upside:
         return card, upside is not None and firmness >= orientation.DECISIVE_RATIO
     flipped = cv2.rotate(img, cv2.ROTATE_180)
-    again = visual._prepare(flipped)
+    again, found = visual._prepare_located(flipped)
+    if found and firmness >= orientation.DECISIVE_RATIO:
+        return again, True  # voto firme: el giro de 180 grados sale opuesto, sin volver a votar
     again_upside, again_firmness = orientation.assess(engine, again)
     if again_upside is False:
         return again, again_firmness >= orientation.DECISIVE_RATIO
