@@ -103,7 +103,7 @@ def test_front_number(texts, expected):
 def test_front_number_retries_color_only_when_number_label_is_seen(monkeypatch):
     calls = []
 
-    def fake_boxes(engine, image, use_cls=False):
+    def fake_boxes(engine, image, use_cls=False, native_det=False):
         calls.append(image)
         boxes = [_b(0.05, 0.66, "No.")] if len(calls) == 1 else [_b(0.05, 0.66, "1234567")]
         return boxes, image.shape[1], image.shape[0]
