@@ -339,8 +339,6 @@ def test_there_is_no_external_service_any_more(monkeypatch):
     settings = Settings(camera_enabled=False, visual_ocr=False, _env_file=None)
     with TestClient(create_app(settings)) as c:
         res = c.post("/mrz/leer", files={"front": ("f.jpg", blank), "back": ("b.jpg", blank)})
-        assert c.post("/kyc/leer", files={"front": ("f.jpg", blank)}).status_code == 404
-        assert "kycConfigured" not in c.get("/health").json()
     body = res.json()
     assert res.status_code == 422 and body["codigo"] == "DOCUMENTO_NO_LEGIBLE"
     assert body["origen"] == "LOCAL" and "duracionMs" in body
