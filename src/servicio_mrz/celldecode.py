@@ -15,6 +15,8 @@ from typing import Any
 import cv2
 import numpy as np
 
+from servicio_mrz import trace
+
 DIGITS = "0123456789"
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ALPHABET = DIGITS + LETTERS + "<"
@@ -67,6 +69,7 @@ class LineRecognizer:
 
     def probabilities(self, crop_bgr: np.ndarray) -> np.ndarray:
         """(T, clases) del modelo para un recorte de una linea ya redimensionado a alto 48."""
+        trace.count("rec_linea")
         ratio = max(crop_bgr.shape[1] / crop_bgr.shape[0], 320 / 48)
         x = self._rec.resize_norm_img(crop_bgr, ratio)
         out = self._rec.session(x[None].astype(np.float32))

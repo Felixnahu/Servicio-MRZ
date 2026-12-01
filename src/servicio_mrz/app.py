@@ -36,7 +36,7 @@ from fastapi import (
 )
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 
-from servicio_mrz import birthplace, camera_profile, contract, reqlog
+from servicio_mrz import birthplace, camera_profile, contract, reqlog, trace
 from servicio_mrz.calibration import Calibrator
 from servicio_mrz.camera import Camera, device_names, encode_jpeg
 from servicio_mrz.config import Settings
@@ -89,6 +89,7 @@ async def _upload(file: UploadFile) -> bytes:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     birthplace.set_target(settings.birthplace_target)
+    trace.configure(Path(settings.data_dir) / "trazas.jsonl")
     if birthplace.TARGET != "SAMAIPATA":
         log.warning("BIRTHPLACE_TARGET=%s: modo de prueba, no es Samaipata", birthplace.TARGET)
     camera = Camera(settings.camera_index, settings.camera_width, settings.camera_height)
@@ -278,6 +279,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "camera": {"running": camera.running, "resolution": camera.resolution()},
         }
 
+    @app.get("/diagnostico/trazas", dependencies=[technician])
+    async def traces(n: int = 20):
+        """Ultimas trazas de lectura (tiempos y decisiones; nunca datos del documento)."""
+        return trace.last(min(max(n, 1), 200))
+
+    @app.get("/diagnostico/log", dependencies=[technician], response_class=Response)
+    async def service_log(n: int = 200):
+        """Ultimas lineas de data/servicio.log (no contiene datos de documentos)."""
+        path = Path(settings.data_dir) / "servicio.log"
+        text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        tail = text.splitlines()[-min(max(n, 1), 2000) :]
+        return Response("\n".join(tail), media_type="text/plain")
+
     @app.get("/camara/frame")
     async def frame():
         latest = camera.latest()
@@ -327,6 +341,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         `peticion:` y otra `respuesta:` (ver reqlog.py) con lo que llego y lo que se devolvio.
         """
         token = reqlog.start()
+        trace_token = trace.start(reqlog._rid.get())
         started = time.monotonic()
         length = request.headers.get("content-length")
         log.info(
@@ -368,6 +383,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             return out
         finally:
+            trace.finish(trace_token, fotos=sum(f is not None for f in (file, front, back)))
             reqlog.finish(token)
 
     async def _leer(
@@ -403,6 +419,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 break
             t0 = time.monotonic()
             reading = await asyncio.to_thread(reader.read_detailed, img)
+            trace.add("foto_mrz", n=len(mrz_ms) + 1, ms=reading.ms, valida=reading.checks_ok)
             # Para el log: tiempo, por donde se leyo (tarjeta localizada o OCR de todo el cuadro,
             # que es lo lento), proporcion de la tarjeta y si se vio texto con forma de MRZ.
             mrz_ms.append(
@@ -431,7 +448,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     if left >= BIRTHPLACE_MIN_LEFT_S:
                         t0 = time.monotonic()
                         try:
-                            samaipateno = await asyncio.to_thread(reader.read_birthplace, img)
+                            with trace.span("lugar_nacimiento") as step:
+                                samaipateno = await asyncio.to_thread(reader.read_birthplace, img)
+                                step["leido"] = samaipateno is not None
                             outcome = "no_leido" if samaipateno is None else "leido"
                         except Exception:  # noqa: BLE001 - un extra: nunca debe tumbar la lectura
                             outcome = "error"
@@ -457,9 +476,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 max(t0 + OLD_CI_MIN_S, started + settings.old_ci_deadline_s),
                 started + settings.request_deadline_s - 5,
             )
-            old = await asyncio.to_thread(
-                reader.read_old_ci, images, old_deadline, settings.student_detection
-            )
+            with trace.span("carnet_antiguo") as step:
+                old = await asyncio.to_thread(
+                    reader.read_old_ci, images, old_deadline, settings.student_detection
+                )
+                step["leido"] = old is not None
             ms = int((time.monotonic() - started) * 1000)
             log.info(
                 "leer: fotos=%d mrz_ms=%s carnet_antiguo_ms=%d total_ms=%d resultado=%s",
@@ -477,7 +498,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             settings.request_budget_s)
                 break  # un OCR impreso en un equipo lento puede tardar decenas de segundos
             t0 = time.monotonic()
-            printed = await asyncio.to_thread(reader.read_visual, img)
+            with trace.span("ocr_visual") as step:
+                printed = await asyncio.to_thread(reader.read_visual, img)
+                step["leido"] = printed is not None
             visual_ms.append(int((time.monotonic() - t0) * 1000))
             if printed is not None:
                 ms = printed["kycMs"] = printed["duracionMs"] = int(

@@ -20,6 +20,8 @@ from typing import Any
 
 import numpy as np
 
+from servicio_mrz import trace
+
 _STEP = 6
 _SIZE = 12  # entradas recordadas por funcion: una peticion usa unas 2 fotos x ~3 variantes
 
@@ -52,6 +54,7 @@ def by_image(fn: Callable[..., Any] | None = None, *, owner_arg: bool = False) -
                 hit = cache.get(key)
                 if hit is not None and hit[0] is owner:
                     cache.move_to_end(key)
+                    trace.count(f"memo_acierto_{func.__name__}")
                     return hit[1]
             value = func(*args, **kwargs)
             with lock:

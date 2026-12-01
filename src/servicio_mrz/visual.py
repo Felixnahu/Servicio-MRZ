@@ -20,6 +20,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from servicio_mrz import trace
 from servicio_mrz.contract import (
     ADULT_AGE,
     age_at,
@@ -329,7 +330,10 @@ def read_boxes(
     `use_cls=False` omite el clasificador de giro de cada caja (texto siempre derecho): con las
     plantillas fijas da el mismo resultado en ~1/3 del tiempo (medido en carnets antiguos).
     """
-    result, _ = engine(img, return_word_box=True, use_cls=use_cls)
+    with trace.span("ocr_completo", ancho=int(img.shape[1]), alto=int(img.shape[0])) as t:
+        result, _ = engine(img, return_word_box=True, use_cls=use_cls)
+        t["cajas"] = len(result or [])
+    trace.count("ocr_completo")
     boxes = []
     for item in result or []:
         points, text = item[0], item[1]

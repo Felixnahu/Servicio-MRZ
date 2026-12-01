@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from servicio_mrz import memo
+from servicio_mrz import memo, trace
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ _MIN_WIDTH = 60.0
 
 def _votes(engine: Any, card: np.ndarray) -> tuple[float, float, int]:
     """(voto neto, peso total, lineas): >0 si el texto va del derecho."""
+    trace.count("det_sentido")
     boxes, _ = engine.text_det(card)
     if boxes is None or len(boxes) == 0:
         return 0.0, 0.0, 0

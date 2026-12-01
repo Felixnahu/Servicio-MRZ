@@ -16,7 +16,16 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from servicio_mrz import birthplace, cardfinder, celldecode, mrzread, oldci, orientation, visual
+from servicio_mrz import (
+    birthplace,
+    cardfinder,
+    celldecode,
+    mrzread,
+    oldci,
+    orientation,
+    trace,
+    visual,
+)
 from servicio_mrz.mrz import MrzResult, parse_mrz
 from servicio_mrz.mrzread import Observation
 from servicio_mrz.textclean import clean_row
@@ -308,11 +317,13 @@ class MrzReader:
         """
         started = time.monotonic()
         deadline = started + (self._budget_s if budget_s is None else budget_s)
+        trace.add("foto", ancho=int(img.shape[1]), alto=int(img.shape[0]))
         card_reading = self._read_card(img, started, deadline)
         if card_reading is not None:
             # Con la tarjeta localizada el camino por lineas es el bueno; el OCR general (4-8 s por
             # cuadro) solo se usa cuando NO se localiza la tarjeta (p. ej. pasaporte en la mano).
             return card_reading
+        trace.add("sin_tarjeta_ocr_cuadro")
         return self._read_frame(img, started, deadline)
 
     def _engine_ready(self):
@@ -353,6 +364,12 @@ class MrzReader:
         # La tarjeta puede estar al reves (0 / 180 grados): se empieza por el sentido que el
         # clasificador de giro considera correcto; el otro queda como segunda pasada.
         flipped, firmness = orientation.assess(engine, warped.image)
+        trace.add(
+            "tarjeta",
+            aspecto=round(float(located.aspect), 2),
+            al_reves=flipped,
+            firmeza=round(float(firmness), 2),
+        )
         if flipped is None and orientation.sideways(engine, warped.image):
             # Tarjeta puesta de lado: casi todo su texto es vertical y la MRZ solo se lee en
             # horizontal, asi que las dos lecturas (0 y 180 grados) gastaban 10-17 s en el totem
@@ -389,13 +406,17 @@ class MrzReader:
             if index and time.monotonic() >= deadline:
                 break
             card = cv2.rotate(warped.image, cv2.ROTATE_180) if rotated else warped.image
-            read = mrzread.read_card(
-                engine,
-                self._line_recognizer,
-                card,
-                prefer_lines=2 if located.aspect < 1.5 else 3,
-                deadline=deadline,
-            )
+            with trace.span("giro", girada=rotated) as t:
+                read = mrzread.read_card(
+                    engine,
+                    self._line_recognizer,
+                    card,
+                    prefer_lines=2 if located.aspect < 1.5 else 3,
+                    deadline=deadline,
+                )
+                t["lineas"] = len(read.segments)
+                t["conf"] = round(float(read.confidence), 2)
+                t["valida"] = bool(read.result and read.result.core_checks_ok)
             if read.observation and (
                 observation is None or read.observation.confidence > observation.confidence
             ):
@@ -438,8 +459,10 @@ class MrzReader:
             if last_cost and time.monotonic() + last_cost * _NEXT_CANDIDATE_COST > deadline:
                 break  # no queda tiempo para otro OCR completo
             t = time.monotonic()
+            trace.count("ocr_cuadro")
             boxes = self._ocr(cand)
             last_cost = time.monotonic() - t
+            trace.add("ocr_cuadro", ms=round(last_cost * 1000), cajas=len(boxes))
             total_boxes = max(total_boxes, len(boxes))
             rows = _rows(boxes)
             found = best_window(rows)

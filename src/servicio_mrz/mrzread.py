@@ -17,7 +17,7 @@ from typing import Any
 
 import numpy as np
 
-from servicio_mrz import celldecode, mrzlines, preprocess
+from servicio_mrz import celldecode, mrzlines, preprocess, trace
 from servicio_mrz.mrz import MrzResult, parse_mrz
 from servicio_mrz.mrzlines import LineSegment
 
@@ -125,12 +125,17 @@ def read_card(
         if len(segs) < 2 or segs in tried:
             continue
         tried.append(segs)
+        trace.count("segmentaciones")
+        trace.add("segmentacion", sin_borde=drop_border, lineas=len(segs))
         for name in variants:
             if best is not None and _expired(deadline):
                 break
-            read = _read_variant(
-                engine, recognizer, preprocess.VARIANTS[name](card), segs, prefer_lines, deadline
-            )
+            trace.count("variantes")
+            with trace.span("variante", nombre=name) as t:
+                image = preprocess.VARIANTS[name](card)
+                read = _read_variant(engine, recognizer, image, segs, prefer_lines, deadline)
+                t["conf"] = round(float(read.confidence), 2)
+                t["ok"] = bool(read.result and read.result.core_checks_ok)
             if read.observation and (
                 observation is None or read.observation.confidence > observation.confidence
             ):
@@ -209,6 +214,7 @@ def _read_variant(
     for index, (lines, count) in enumerate(hypotheses(segs, card.shape[0])):
         if index > 0 and _expired(deadline):
             break
+        trace.count("hipotesis")
         # borde derecho de las lineas de ESTA hipotesis (no de todas: la pagina de un pasaporte
         # tiene mas texto encima de la MRZ y su mediana puede caer fuera del rango de busqueda)
         x_right = float(np.median([s.x1 for s in lines])) + 6
