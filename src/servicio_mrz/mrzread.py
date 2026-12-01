@@ -32,6 +32,11 @@ REPAIR_MAX_CANDIDATES = 12
 PREFERRED_BONUS = 1.2  # a igual lectura, se prefiere el formato que sugiere la forma de la tarjeta
 EDGE_STRIP_RATIO = 0.7  # una banda final mas fina que esto (vs la mediana) es borde, no linea
 MIN_CONFIDENCE = 0.45  # por debajo, el reconocedor estaba "adivinando" (medido: ~0.6 vs ~0.2)
+# Una MRZ siempre trae '<' (el separador '<<' del nombre y su relleno): medido, las 2 MRZ reales
+# traen 21 y 34 '<' en la 1a lectura y las 34 fotos de carnets antiguos, 0. Una lectura de forma
+# valida pero SIN '<' es texto comun (p. ej. un carnet antiguo, que daba 0.66 de confianza): no se
+# prueban mas variantes.
+MIN_FILLERS = 3
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,14 @@ class CardRead:
     confidence: float
     method: str  # 'celdas' | ''
     observation: Observation | None = None
+
+
+def filler_count(observation: Observation | None) -> int | None:
+    """Cantidad de celdas leidas como '<' (None si no hay observacion que mirar)."""
+    if observation is None:
+        return None
+    filler = celldecode.ALPHABET.index("<")
+    return sum(int((scores.argmax(axis=1) == filler).sum()) for scores in observation.scores)
 
 
 def _without_edge_strip(segs: list[LineSegment]) -> list[LineSegment]:
@@ -150,6 +163,10 @@ def read_card(
                 best = read
             if name == variants[0] and read.confidence < NO_MRZ_CONFIDENCE:
                 break  # nada que se parezca a una MRZ con esta segmentacion
+            fillers = filler_count(read.observation)
+            if name == variants[0] and fillers is not None and fillers < MIN_FILLERS:
+                trace.add("sin_relleno", rellenos=fillers, conf=round(float(read.confidence), 2))
+                break  # forma de MRZ pero sin '<': texto comun, no hay MRZ que mejorar
     if best is None:
         return CardRead(None, tuple(mrzlines.segment_lines(card)), 0.0, "")
     return CardRead(best.result, best.segments, best.confidence, best.method, observation)

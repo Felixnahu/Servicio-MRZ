@@ -77,3 +77,33 @@ def test_parse_helper_returns_the_plain_result_when_nothing_can_be_fixed():
     wrong = _corrupt(TD3, 1, 3, "9")
     result = mrzread._parse(wrong, _scores(wrong))  # sin celdas dudosas
     assert result is not None and result.core_checks_ok is False and result.repaired == 0
+
+
+def _obs(texts):
+    import numpy as np
+
+    from servicio_mrz import celldecode, mrzread
+
+    scores = []
+    for text in texts:
+        rows = np.zeros((len(text), len(celldecode.ALPHABET)))
+        for i, ch in enumerate(text):
+            rows[i, celldecode.ALPHABET.index(ch)] = 1.0
+        scores.append(rows)
+    return mrzread.Observation(len(texts), tuple(scores), 0.9)
+
+
+def test_filler_count_counts_the_less_than_cells():
+    from servicio_mrz import mrzread
+
+    assert mrzread.filler_count(None) is None
+    assert mrzread.filler_count(_obs(["IDBOL<<A", "12345678", "PEREZ<<JUAN<<<"])) == 2 + 2 + 3
+
+
+def test_text_without_fillers_is_below_the_threshold_and_a_real_mrz_is_not():
+    from servicio_mrz import mrzread
+
+    plain = _obs(["ABCDEFGH" * 3, "1234567890" * 2, "NOMBRE APELLIDO".replace(" ", "X")])
+    real = _obs(["IDBOL<<<<<<<<<<<<", "9001011M3001019BOL<<<<", "PEREZ<<JUAN<<<<<<<<<"])
+    assert mrzread.filler_count(plain) < mrzread.MIN_FILLERS
+    assert mrzread.filler_count(real) >= mrzread.MIN_FILLERS
