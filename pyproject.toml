@@ -5,7 +5,6 @@ description = "Servicio local del totem: lectura de MRZ (cedula/pasaporte) desde
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "fastapi>=0.165.0",
-    "httpx>=0.28.1",
     "numpy>=2.4.6",
     "opencv-python-headless>=5.1.0.95",
     "pydantic>=2.14.4",
@@ -22,6 +21,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
