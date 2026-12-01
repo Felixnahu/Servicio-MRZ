@@ -21,6 +21,8 @@ from typing import Literal
 import cv2
 import numpy as np
 
+from servicio_mrz import memo
+
 _WORK_MAX_SIDE = 1600
 _MODEL_PATH = Path(__file__).parent / "models" / "docaligner_lcnet100_h_e_bifpn_256_fp32.onnx"
 _MODEL_SHA256 = "f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e"
@@ -232,6 +234,7 @@ def _verify(
 # --- API ---------------------------------------------------------------------------------------
 
 
+@memo.by_image
 def locate_card(image: np.ndarray, min_area_ratio: float = 0.04) -> Located | None:
     h, w = image.shape[:2]
     scale = min(1.0, _WORK_MAX_SIDE / max(h, w))

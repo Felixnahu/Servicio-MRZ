@@ -21,6 +21,8 @@ from typing import Any
 
 import numpy as np
 
+from servicio_mrz import memo
+
 log = logging.getLogger(__name__)
 
 MIN_LINES = 3  # lineas horizontales largas necesarias para votar
@@ -55,6 +57,7 @@ def _votes(engine: Any, card: np.ndarray) -> tuple[float, float, int]:
     return net, total, len(lines)
 
 
+@memo.by_image(owner_arg=True)
 def assess(engine: Any, card: np.ndarray) -> tuple[bool | None, float]:
     """(al reves, firmeza). `al reves` es None si no se sabe; `firmeza` va de 0 a 1."""
     try:
@@ -73,6 +76,7 @@ def upside_down(engine: Any, card: np.ndarray) -> bool | None:
     return assess(engine, card)[0]
 
 
+@memo.by_image(owner_arg=True)
 def sideways(engine: Any, card: np.ndarray) -> bool:
     """True si casi todo el texto detectado va en vertical (tarjeta puesta de lado en la ranura)."""
     try:
