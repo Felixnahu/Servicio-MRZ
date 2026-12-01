@@ -283,4 +283,12 @@ def _read_variant(
             best = CardRead(None, tuple(segs), confidence, "")
         if best.result and best.result.core_checks_ok:
             return CardRead(best.result, best.segments, best.confidence, best.method, observation)
+        no_fillers = sum(d.text.count("<") for d in decoded) == 0
+        id1_junk = index == 0 and count == 3 and prefer_lines == 3 and confidence < MIN_CONFIDENCE
+        if id1_junk and no_fillers:
+            # Tarjeta con proporcion de cedula: las 3 ultimas lineas leen basura y sin un solo '<',
+            # no es una MRZ. Probar la de 2 lineas costaba 1.3-3.8 s mas por foto en el totem
+            # (medido en trazas). Pasaportes (otra proporcion) y lineas perdidas no se tocan.
+            trace.add("sin_relleno_hipotesis", conf=round(confidence, 2))
+            break
     return CardRead(best.result, best.segments, best.confidence, best.method, observation)
