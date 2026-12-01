@@ -153,7 +153,7 @@ def _front_number(engine: Any, card: np.ndarray) -> str:
     green = region[:, :, 1]
     green = cv2.resize(green, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
     boxes, _, _ = visual.read_boxes(
-        engine, cv2.cvtColor(green, cv2.COLOR_GRAY2BGR), use_cls=False
+        engine, cv2.cvtColor(green, cv2.COLOR_GRAY2BGR), use_cls=False, native_det=True
     )
     number = parse_front_number(boxes)
     if number:
@@ -163,7 +163,7 @@ def _front_number(engine: Any, card: np.ndarray) -> str:
     if not any(b.key in {"NO", "N0"} for b in boxes):
         return ""
     color = cv2.resize(region, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
-    boxes, _, _ = visual.read_boxes(engine, color, use_cls=False)
+    boxes, _, _ = visual.read_boxes(engine, color, use_cls=False, native_det=True)
     return parse_front_number(boxes)
 
 
