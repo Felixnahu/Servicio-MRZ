@@ -13,8 +13,11 @@ if (-not (Test-Path (Join-Path $carpeta ".venv"))) {
 }
 
 $usuario = "$env:USERDOMAIN\$env:USERNAME"
-# 'start /min' abre el servicio en una ventana minimizada; el bucle de iniciar.bat lo relanza si se cae.
-$accion = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c start `"Servicio MRZ`" /min `"$bat`"" -WorkingDirectory $carpeta
+# El servicio corre SIN ventana (iniciar_oculto.vbs): no hay terminal que alguien cierre por error.
+# El bucle de iniciar.bat lo relanza si se cae. Para detenerlo: detener.ps1.
+$vbs = Join-Path $carpeta "iniciar_oculto.vbs"
+if (-not (Test-Path $vbs)) { throw "No se encuentra $vbs" }
+$accion = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "//B //Nologo `"$vbs`"" -WorkingDirectory $carpeta
 $disparador = New-ScheduledTaskTrigger -AtLogOn -User $usuario
 $config = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable

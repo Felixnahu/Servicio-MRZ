@@ -40,10 +40,13 @@ Get-CimInstance Win32_Process |
 Start-Sleep -Seconds 2
 
 if (Get-ScheduledTask -TaskName "ServicioMRZ" -ErrorAction SilentlyContinue) {
+    # Se vuelve a registrar: una tarea creada con una version anterior abria una ventana visible.
+    & "$PSScriptRoot\instalar_inicio_automatico.ps1" | Out-Null
     Start-ScheduledTask -TaskName "ServicioMRZ"
-    Write-Host "Servicio reiniciado por la tarea programada."
+    Write-Host "Servicio reiniciado por la tarea programada (sin ventana)."
 } else {
-    Start-Process cmd.exe -ArgumentList "/c", "start `"Servicio MRZ`" /min `"$PSScriptRoot\iniciar.bat`""
-    Write-Host "Servicio reiniciado (sin tarea programada: ejecuta instalar_inicio_automatico.ps1 para el arranque automatico)."
+    # Sin ventana: nadie puede cerrar el servicio por error. Para detenerlo: detener.ps1
+    Start-Process wscript.exe -ArgumentList "//B", "//Nologo", "`"$PSScriptRoot\iniciar_oculto.vbs`"" -WindowStyle Hidden
+    Write-Host "Servicio reiniciado sin ventana (sin tarea programada: ejecuta instalar_inicio_automatico.ps1 para el arranque automatico)."
 }
 Write-Host "Version instalada: $(git log -1 --format='%h %s')"

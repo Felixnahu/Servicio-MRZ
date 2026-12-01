@@ -84,6 +84,13 @@ def main() -> None:
 
     folder = Path(args.carpeta)
     fronts = sorted(folder.glob("*_0.jpg"))
+    if not fronts:
+        raise SystemExit(
+            f"No hay pares *_0.jpg / *_1.jpg en '{folder}'.\n"
+            "Con SAVE_FAILED_PHOTOS=true el servicio guarda en data\\fallidas SOLO las lecturas "
+            "sin MRZ valida (carnets antiguos, fotos malas): escanee alguno y vuelva a correr. "
+            "Tambien se puede indicar otra carpeta con pares de fotos."
+        )
     if args.max:
         fronts = fronts[: args.max]
     reader = MrzReader(threads=args.hilos, budget_s=args.presupuesto)
