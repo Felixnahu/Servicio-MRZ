@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     # Arena de memoria de ONNX: ~1.75x mas rapido con fotos nuevas (formas de entrada cambiantes) a
     # cambio de ~1 GB de RAM (se estabiliza en ~1.3 GB en total). false = ~0.45 GB y mas lento.
     ocr_mem_arena: bool = True
+    # Descarta sin reconocer las lineas que no tienen el ritmo de caracter fijo de una MRZ (ahorra
+    # 3-13 s por foto de carnets antiguos en el totem). false = comportamiento anterior.
+    mrz_rhythm_gate: bool = True
     # Baja la prioridad del proceso para no quitarle CPU a otras aplicaciones (util en un equipo de
     # desarrollo). En el totem (iniciar.bat) va en false: ahi el visitante espera este resultado.
     low_priority: bool = True

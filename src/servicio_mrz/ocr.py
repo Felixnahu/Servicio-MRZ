@@ -247,8 +247,13 @@ def make_engine(threads: int = 0, mem_arena: bool = True):
 
 class MrzReader:
     def __init__(
-        self, threads: int = 0, budget_s: float = DEFAULT_BUDGET_S, mem_arena: bool = True
+        self,
+        threads: int = 0,
+        budget_s: float = DEFAULT_BUDGET_S,
+        mem_arena: bool = True,
+        rhythm_gate: bool = True,
     ) -> None:
+        self._rhythm_gate = rhythm_gate
         self._budget_s = budget_s
         self._mem_arena = mem_arena
         self._engine = None
@@ -418,6 +423,7 @@ class MrzReader:
                     card,
                     prefer_lines=2 if located.aspect < 1.5 else 3,
                     deadline=deadline,
+                    rhythm_gate=self._rhythm_gate,
                 )
                 t["lineas"] = len(read.segments)
                 t["conf"] = round(float(read.confidence), 2)

@@ -100,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         threads=settings.ocr_threads,
         budget_s=settings.ocr_budget_s,
         mem_arena=settings.ocr_mem_arena,
+        rhythm_gate=settings.mrz_rhythm_gate,
     )
     calibrator = Calibrator(camera, reader, Path(settings.data_dir) / "calibracion")
     hub = Hub()

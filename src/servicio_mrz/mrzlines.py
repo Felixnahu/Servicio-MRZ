@@ -13,6 +13,8 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from servicio_mrz import celldecode
+
 BAND_START = 0.55  # la MRZ vive en el ~45 % inferior de la tarjeta
 _BORDER_ROW_COVERAGE = 0.75
 _BLACKHAT_KERNEL = (35, 35)
@@ -64,3 +66,40 @@ def segment_lines(card: np.ndarray, drop_border_rows: bool = True) -> list[LineS
         if len(cols) and (cols.max() - cols.min()) > w * _MIN_LINE_WIDTH:
             segments.append(LineSegment(y0, y1, int(cols.min()), int(cols.max())))
     return segments
+
+
+# --- ritmo de caracter fijo ----------------------------------------------------------------------
+# La MRZ es monoespaciada (ICAO 9303: 10 caracteres por pulgada): la tinta de una de sus lineas se
+# repite cada `paso` pixeles. El texto comun (proporcional) no. Medido en 66 fotos del totem: los
+# reversos con MRZ dan 1.01 y 1.07, las otras 40 fotos (carnets antiguos y frentes) 0.11 como
+# maximo.
+# Cuesta milisegundos y no usa ningun modelo: decide si vale la pena reconocer las lineas.
+MIN_RHYTHM = 0.35
+_PITCH_RANGE = 0.07  # el paso real se desvia hasta ~7 % del nominal segun la perspectiva
+
+
+def line_rhythm(card: np.ndarray, seg: LineSegment, pitch: float) -> float:
+    """Periodicidad de la tinta de una linea a `pitch` px (pico de autocorrelacion menos valle)."""
+    gray = cv2.cvtColor(card, cv2.COLOR_BGR2GRAY)
+    band = gray[seg.y0 : seg.y1, seg.x0 : seg.x1].astype(np.float32)
+    if band.shape[0] < 3 or band.shape[1] < 3 * pitch:
+        return 0.0
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, _BLACKHAT_KERNEL)
+    ink = cv2.morphologyEx(band, cv2.MORPH_BLACKHAT, kernel).sum(axis=0)
+    ink = ink - ink.mean()
+    if float(ink.std()) < 1e-6:
+        return 0.0
+    auto = np.correlate(ink, ink, "full")[len(ink) - 1 :]
+    auto = auto / auto[0]
+    lo, hi = int(pitch * (1 - _PITCH_RANGE)), int(pitch * (1 + _PITCH_RANGE)) + 1
+    valley = float(np.median(auto[int(pitch * 0.4) : int(pitch * 0.8)]))
+    return float(auto[lo:hi].max()) - valley
+
+
+def mrz_rhythm(card: np.ndarray, segs: list[LineSegment]) -> float:
+    """Mejor ritmo de MRZ (paso de cedula o de pasaporte) entre las 3 ultimas lineas."""
+    best = 0.0
+    for seg in segs[-3:]:
+        for pitch in (celldecode.PITCH_TD1, celldecode.PITCH_TD3):
+            best = max(best, line_rhythm(card, seg, pitch))
+    return best

@@ -120,8 +120,12 @@ def read_card(
     variants: tuple[str, ...] = tuple(preprocess.VARIANTS),
     prefer_lines: int | None = None,
     deadline: float | None = None,
+    rhythm_gate: bool = True,
 ) -> CardRead:
     """Segmenta una vez y prueba cada variante de preprocesado hasta que valide un control.
+
+    Con `rhythm_gate`, una segmentacion cuyas lineas no tienen el ritmo de caracter fijo de una MRZ
+    (ver mrzlines.mrz_rhythm) se descarta sin reconocer nada: es texto comun, no una MRZ.
 
     `deadline` (time.monotonic): pasado ese instante no se empieza trabajo nuevo y se devuelve la
     mejor lectura hasta el momento.
@@ -138,6 +142,11 @@ def read_card(
         if len(segs) < 2 or segs in tried:
             continue
         tried.append(segs)
+        if rhythm_gate:
+            rhythm = mrzlines.mrz_rhythm(card, segs)
+            trace.add("ritmo", valor=round(rhythm, 2), lineas=len(segs))
+            if rhythm < mrzlines.MIN_RHYTHM:
+                continue  # sin ritmo de MRZ: no se gasta el reconocedor
         trace.count("segmentaciones")
         trace.add("segmentacion", sin_borde=drop_border, lineas=len(segs))
         for name in variants:
