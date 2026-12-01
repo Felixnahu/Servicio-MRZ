@@ -44,6 +44,7 @@ from servicio_mrz.diagpage import DIAG_PAGE
 from servicio_mrz.engine import Recognizer
 from servicio_mrz.hub import Hub
 from servicio_mrz.ocr import MrzReader
+from servicio_mrz.remoteguard import RemoteGuard
 from servicio_mrz.testpage import PAGE
 
 log = logging.getLogger("servicio_mrz")
@@ -88,6 +89,8 @@ async def _upload(file: UploadFile) -> bytes:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    if settings.diag_remote and not settings.admin_token:
+        raise ValueError("DIAG_REMOTE=true exige ADMIN_TOKEN (los diagnosticos no van sin clave)")
     birthplace.set_target(settings.birthplace_target)
     trace.configure(Path(settings.data_dir) / "trazas.jsonl")
     if birthplace.TARGET != "SAMAIPATA":
@@ -157,6 +160,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         camera.stop()
 
     app = FastAPI(title="Servicio MRZ", lifespan=lifespan, docs_url=None, redoc_url=None)
+    if settings.diag_remote:
+        app.add_middleware(RemoteGuard)
 
     @app.get("/estado")
     async def recognition_state():
@@ -597,7 +602,7 @@ def make_server(app: FastAPI, settings: Settings):
     server = uvicorn.Server(
         uvicorn.Config(
             app,
-            host=settings.host,
+            host="0.0.0.0" if settings.diag_remote else settings.host,  # noqa: S104
             port=settings.port,
             timeout_graceful_shutdown=SHUTDOWN_TIMEOUT_S,
         )

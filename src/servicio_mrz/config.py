@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # Si se define, la calibracion exige la cabecera X-Admin-Token (solo tecnicos).
     admin_token: str = ""
 
+    # Diagnostico por la red: escucha en toda la red, pero SOLO /diagnostico/trazas y
+    # /diagnostico/log se atienden desde fuera (con ADMIN_TOKEN obligatorio); la camara sigue local.
+    diag_remote: bool = False
+
     # Fotos de prueba guardadas por /captura/leer (gitignored; contienen datos personales)
     samples_dir: str = "samples"
 
