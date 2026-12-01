@@ -2,9 +2,10 @@
 
 Uso (con el codigo de la version a medir; simular el totem con 4 nucleos y 2 hilos):
     set PYTHONPATH=src
-    cmd /c start /wait /b /affinity F00 .venv\\Scripts\\python.exe bench\\ab_lectura.py samples --out antes.json
+    cmd /c start /wait /b /affinity F00 .venv\\Scripts\\python.exe ^
+        bench\\ab_lectura.py samples --out antes.json
     ... cambiar el codigo ...
-    cmd /c start /wait /b /affinity F00 .venv\\Scripts\\python.exe bench\\ab_lectura.py samples --out despues.json --comparar antes.json
+    (igual, con --out despues.json --comparar antes.json)
 
 Por cada par (*_0.jpg frente, *_1.jpg reverso, como los manda la app) sigue el mismo camino que
 la app: MRZ por foto (reverso primero), lugar de nacimiento si es cedula 2023 y, si no hay MRZ,
@@ -99,7 +100,8 @@ def main() -> None:
     totals = [r["total"] for r in results.values()]
     print(
         f"\n{len(results)} pares | mediana {statistics.median(totals):.1f}s | "
-        f"media {statistics.mean(totals):.1f}s | maximo {max(totals):.1f}s | suma {sum(totals):.0f}s"
+        f"media {statistics.mean(totals):.1f}s | maximo {max(totals):.1f}s | "
+        f"suma {sum(totals):.0f}s"
     )
     if args.out:
         Path(args.out).write_text(json.dumps(results, indent=1), encoding="utf-8")

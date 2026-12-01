@@ -1,8 +1,8 @@
 """Memoria corta de resultados que dependen solo de una imagen.
 
-Una peticion lee la misma foto en varias etapas (MRZ, lugar de nacimiento, carnet antiguo) y cada una
-volvia a localizar la tarjeta y a votar su sentido: en el totem (Intel N95) cada repeticion cuesta de
-0.5 a 1 s. Aqui se recuerdan los ultimos resultados por contenido de la imagen.
+Una peticion lee la misma foto en varias etapas (MRZ, lugar de nacimiento, carnet antiguo) y
+cada una volvia a localizar la tarjeta y a votar su sentido: en el totem (Intel N95) cada
+repeticion cuesta de 0.5 a 1 s. Aqui se recuerdan los ultimos resultados por contenido de la imagen.
 
 La clave es un hash de la imagen submuestreada (cada 6 pixeles) mas su forma: dos fotos distintas no
 coinciden, y un giro de 180 grados da otra clave. Solo se guardan resultados pequenos (esquinas,

@@ -1,3 +1,5 @@
+import contextlib
+
 import numpy as np
 
 from servicio_mrz import memo
@@ -60,8 +62,6 @@ def test_exceptions_are_not_remembered():
         return "ok"
 
     a = _img(5)
-    try:
+    with contextlib.suppress(RuntimeError):
         fn(a)
-    except RuntimeError:
-        pass
     assert fn(a) == "ok"
