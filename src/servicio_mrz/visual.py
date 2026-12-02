@@ -119,6 +119,9 @@ def _name(text: str) -> str:
 def parse_date(text: str, today: date | None = None) -> date | None:
     """dd/mm/aaaa, dd/MES/MON/aaaa (pasaporte) o 'd de Enero de aaaa' (cedula antigua)."""
     today = today or today_in_bolivia()
+    # una 'g' minuscula pegada a digitos es un 9 (medido: el ano '1989' leido como '198g'); se
+    # cambia antes de pasar a mayusculas, donde ya no se distinguiria de la 'G' de un nombre
+    text = re.sub(r"(?<=\d)g|g(?=\d)", "9", text)
     t = unicodedata.normalize("NFKD", text.upper())
     t = "".join(c for c in t if not unicodedata.combining(c))
     day = month = year = None

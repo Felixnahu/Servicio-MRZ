@@ -204,3 +204,13 @@ def test_ambiguous_or_unknown_months_are_not_guessed():
     today = date(2026, 12, 2)
     assert visual.parse_date("Nacido el 15 de Xyzwq de 1990", today) is None
     assert visual._month_number("JUXIO") is None  # empata entre JUNIO y JULIO: no se adivina
+
+
+def test_lowercase_g_next_to_digits_is_a_nine_but_month_names_keep_theirs():
+    from datetime import date
+
+    from servicio_mrz import visual
+
+    today = date(2026, 12, 2)
+    assert visual.parse_date("Nacido el 12 de Enero de 198g", today) == date(1989, 1, 12)
+    assert visual.parse_date("Nacido el 12 de Agosto de 1990", today) == date(1990, 8, 12)
