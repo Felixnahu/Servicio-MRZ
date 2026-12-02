@@ -37,6 +37,41 @@ _MONTHS = {
     "OCT": 10, "OCTUBRE": 10, "NOV": 11, "NOVIEMBRE": 11, "DIC": 12, "DICIEMBRE": 12, "DEC": 12,
 }  # fmt: skip
 _DIGIT_FIX = str.maketrans("OoIlLSBZ", "00111582")
+_DAY_FIX = {**_DIGIT_FIX, ord("D"): "0"}  # en el dia, el OCR lee a veces el 0 como 'D'
+_ENGLISH = ("JAN", "APR", "AUG", "DEC")
+_FULL_MONTHS = {k: n for k, n in _MONTHS.items() if len(k) >= 4 and k not in _ENGLISH}
+
+
+def _distance(a: str, b: str) -> int:
+    """Distancia de edicion (insertar, borrar o cambiar una letra)."""
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        row = [i]
+        for j, cb in enumerate(b, 1):
+            row.append(min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (ca != cb)))
+        previous = row
+    return previous[-1]
+
+
+def _month_number(token: str) -> int | None:
+    """Mes de una palabra del OCR: exacta o, si esta deformada, la unica de las 12 mas cercana.
+
+    Medido en carnets antiguos reales: 'Abrl', 'Abrll' y 'Abnil' (Abril), a veces pegado al 'de'
+    siguiente ('Abrllde'). Se acepta un error en nombres cortos y hasta dos en los largos, y solo si
+    un mes queda estrictamente mas cerca que los demas (si hay empate se descarta).
+    """
+    if token in _MONTHS:
+        return _MONTHS[token]
+    for candidate in dict.fromkeys((token, token.removesuffix("DE"), token.removeprefix("DE"))):
+        if candidate in _MONTHS:
+            return _MONTHS[candidate]
+        if len(candidate) < 4:
+            continue
+        ranked = sorted((_distance(candidate, name), name) for name in _FULL_MONTHS)
+        best, name = ranked[0]
+        if best <= (1 if len(name) <= 5 else 2) and (len(ranked) < 2 or ranked[1][0] > best):
+            return _FULL_MONTHS[name]
+    return None
 
 
 @dataclass(frozen=True)
@@ -91,12 +126,16 @@ def parse_date(text: str, today: date | None = None) -> date | None:
     if m:
         day, month, year = int(m[1]), int(m[2]), int(m[3])
     else:
-        m = re.search(r"([0-9OIlS]{1,2})\s*(?:DE\s*)?[/\-. ]*\s*([A-Z]{3,10})\s*(?:DE|[/\-. ])*\s*"
-                      r"(?:[A-Z]{3}\s*[/\-. ]*\s*)?([0-9OIlSBZ]{4})", t)  # fmt: skip
-        if m and m[2] in _MONTHS:
+        m = re.search(
+            r"([0-9OILlS][0-9OILlSD]?)\s*(?:DE\s*)?[/\-. ]*\s*([A-Z]{3,10})\s*(?:DE|[/\-. ])*\s*"
+            r"(?:[A-Z]{3}\s*[/\-. ]*\s*)?([0-9OILlSBZ]{4})",
+            t,
+        )
+        month_found = _month_number(m[2]) if m else None
+        if m and month_found is not None:
             day, month, year = (
-                int(m[1].translate(_DIGIT_FIX)),
-                _MONTHS[m[2]],
+                int(m[1].translate(_DAY_FIX)),
+                month_found,
                 int(m[3].translate(_DIGIT_FIX)),
             )
     if day is None:

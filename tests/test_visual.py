@@ -175,3 +175,32 @@ def test_read_boxes_computes_the_loose_text_only_for_long_glued_words():
 
     boxes, _, _ = visual.read_boxes(Engine(), np.zeros((100, 300, 3), np.uint8), use_cls=False)
     assert boxes[0].loose != "" and boxes[1].loose == ""  # la corta no se toca
+
+
+def test_old_ci_date_tolerates_the_ocr_mangling_seen_on_real_cards():
+    """Mes con letras de menos o cambiadas, pegado al 'de', y un 0 del dia leido como 'D'."""
+    from datetime import date
+
+    from servicio_mrz import visual
+
+    today = date(2026, 12, 2)
+    cases = {
+        "Nacido el 15 de Abril de 1990": date(1990, 4, 15),  # sin deformar
+        "Nacido el 15de Abrl de 1990": date(1990, 4, 15),
+        "Nacido el 15 de Abrllde 1990": date(1990, 4, 15),
+        "Nacldo el 15deAbnil de 1990": date(1990, 4, 15),
+        "Nacid o el 2D de Enero de 1985": date(1985, 1, 20),
+        "Nacido el 3 de Febrero de 1971": date(1971, 2, 3),
+    }
+    for text, expected in cases.items():
+        assert visual.parse_date(text, today) == expected, text
+
+
+def test_ambiguous_or_unknown_months_are_not_guessed():
+    from datetime import date
+
+    from servicio_mrz import visual
+
+    today = date(2026, 12, 2)
+    assert visual.parse_date("Nacido el 15 de Xyzwq de 1990", today) is None
+    assert visual._month_number("JUXIO") is None  # empata entre JUNIO y JULIO: no se adivina
