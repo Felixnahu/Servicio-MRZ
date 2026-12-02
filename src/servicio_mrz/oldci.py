@@ -30,7 +30,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from servicio_mrz import birthplace, orientation, student, visual
+from servicio_mrz import birthplace, orientation, student, trace, visual
 from servicio_mrz.visual import Box
 
 # Zona del anverso con "No. 1234567": ((y0, y1), (x0, x1)) como fraccion de la tarjeta enderezada.
@@ -72,11 +72,13 @@ def parse_back(boxes: list[Box], width: float, today: date | None = None) -> Old
     # Una pagina de pasaporte nunca es un carnet antiguo: su etiqueta NACIONALIDAD mal leida
     # ("NACIDNALIDAD") contiene "NACID" y pasaba por reverso. El pasaporte se lee solo por MRZ.
     if any(marker in key for key in keys for marker in _PASSPORT_WORDS):
+        trace.add("reverso", motivo="pasaporte", cajas=len(boxes))
         return None
     if not any(
         "CERTIF" in key or "NACID" in key or "NACLD" in key
         for key in keys
     ):
+        trace.add("reverso", motivo="sin_marcador", cajas=len(boxes))
         return None
     dated = []
     for b in boxes:
@@ -87,6 +89,7 @@ def parse_back(boxes: list[Box], width: float, today: date | None = None) -> Old
         if born is not None and born.year >= _MIN_YEAR:
             dated.append((b, born))
     if not dated:
+        trace.add("reverso", motivo="sin_fecha", cajas=len(boxes))
         return None
     line, born = min(dated, key=lambda item: item[0].cy)  # la fecha de nacimiento es la 1.a
     candidates = []
@@ -103,6 +106,7 @@ def parse_back(boxes: list[Box], width: float, today: date | None = None) -> Old
         if len(text.split()) >= 2 and len(text) >= 6:
             candidates.append((b, text))
     name = max(candidates, key=lambda item: item[0].cy)[1] if candidates else ""
+    trace.add("reverso", motivo="ok", cajas=len(boxes), con_nombre=bool(name))
     return OldCiRead(
         born=born,
         full_name=name,
