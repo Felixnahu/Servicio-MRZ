@@ -89,6 +89,22 @@ def parse_back(boxes: list[Box], width: float, today: date | None = None) -> Old
         if born is not None and born.year >= _MIN_YEAR:
             dated.append((b, born))
     if not dated:
+        # El OCR a veces parte la fecha en dos cajas de la misma linea ("Nacido el 23 de" +
+        # "Enero de 1999"): se prueba cada caja unida con la siguiente a su derecha.
+        for left in boxes:
+            for right in boxes:
+                if (
+                    right is left
+                    or right.x0 < left.x0
+                    or abs(right.cy - left.cy) > 0.6 * max(left.h, right.h)
+                ):
+                    continue
+                born = visual.parse_date(
+                    re.sub(r"(?<=[A-Za-z])0\b", "O", f"{left.text} {right.text}"), today
+                )
+                if born is not None and born.year >= _MIN_YEAR:
+                    dated.append((left, born))
+    if not dated:
         trace.add("reverso", motivo="sin_fecha", cajas=len(boxes))
         return None
     line, born = min(dated, key=lambda item: item[0].cy)  # la fecha de nacimiento es la 1.a

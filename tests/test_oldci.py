@@ -56,6 +56,13 @@ def test_back_reads_month_when_final_o_is_seen_as_zero():
     assert got is not None and got.born == date(2003, 3, 31)
 
 
+def test_back_reads_a_date_split_in_two_boxes_of_the_same_line():
+    boxes = _back_boxes(born="Nacido el 23 de")
+    boxes.append(_b(0.52, 0.38, "Enero de 1999", 0.3))
+    got = oldci.parse_back(boxes, W, today=date(2026, 11, 21))
+    assert got is not None and got.born == date(1999, 1, 23)
+
+
 def test_a_name_glued_to_the_label_loses_the_label():
     got = oldci.parse_back(_back_boxes(name="A: MARIA LUISA TORRES QUISPE"), W, date(2026, 11, 21))
     assert got is not None and got.full_name == "MARIA LUISA TORRES QUISPE"
