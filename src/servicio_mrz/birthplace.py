@@ -79,7 +79,14 @@ def from_old_boxes(boxes: list[Box], date_line: Box) -> bool | None:
     """Carnet antiguo: la linea de la fecha ("...de 1985 en") y la de debajo."""
     after_year = re.search(r"(?:19|20)\d{2}(.*)$", date_line.text)  # "... de 1985 en <lugar?>"
     tail = after_year.group(1) if after_year else ""
-    return decide(" ".join([tail, *(b.text for b in _below(boxes, date_line, 0.0))]))
+    place = " ".join([tail, *(b.text for b in _below(boxes, date_line, 0.0))])
+    # Samaipata tambien cuenta si es el DOMICILIO ("Domicilio B/... "), que va mas abajo.
+    domicile = next((b for b in boxes if "DOMICIL" in _letters(b.text)), None)
+    if domicile is not None:
+        extra = " ".join([domicile.text, *(b.text for b in _below(boxes, domicile, 0.0))])
+        if has_samaipata(extra):
+            return True
+    return decide(place)
 
 
 def from_new_boxes(boxes: list[Box], width: float) -> bool | None:

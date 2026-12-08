@@ -111,3 +111,21 @@ def test_any_samaipata_without_labels():
     assert birthplace.any_samaipata([box(10, "C/ BOLIVAR"), box(40, "SAMAIPATA - FLORIDA")]) is True
     assert birthplace.any_samaipata([box(10, "SANTA CRUZ"), box(40, "COCHABAMBA")]) is False
     assert birthplace.any_samaipata([]) is False
+
+
+def test_old_card_domicile_in_samaipata_counts():
+    date = box(100, "Nacido el 31 de Marzo de 2003")
+    boxes = [
+        date,
+        box(122, "En SANTA CRUZ-ANDRES IBANEZ"),
+        box(150, "Estado Civil SOLTERO"),
+        box(178, "Domicilio B/CENTRO-C/BOLIVAR"),
+        box(200, "SAMAIPATA"),
+        box(330, "DIRECTORA GENERAL EJECUTIVA"),
+    ]
+    assert birthplace.from_old_boxes(boxes, date) is True
+    boxes[3] = box(178, "Domicilio B/CENTRO-C/BOLIVAR")
+    boxes[4] = box(200, "SANTA CRUZ")
+    assert birthplace.from_old_boxes(boxes, date) is False
+    # nacido en Samaipata sigue funcionando
+    assert birthplace.from_old_boxes([date, box(122, "En SAMAIPATA")], date) is True
