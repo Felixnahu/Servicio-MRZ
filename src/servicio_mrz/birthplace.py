@@ -49,6 +49,12 @@ def has_samaipata(text: str) -> bool:
     )
 
 
+def any_samaipata(boxes: list[Box]) -> bool:
+    """True si CUALQUIER texto leido dice Samaipata (lugar de nacimiento o domicilio), sin
+    depender de las etiquetas."""
+    return any(has_samaipata(b.text) for b in boxes)
+
+
 def decide(text: str) -> bool | None:
     """True/False/None segun el texto del lugar de nacimiento (ver la regla arriba)."""
     if has_samaipata(text):
@@ -82,7 +88,29 @@ def from_new_boxes(boxes: list[Box], width: float) -> bool | None:
     if label is None:
         return None
     values = _below(boxes, label, label.x0 - 0.03 * width)
-    return decide(" ".join(b.text for b in values))
+    place = " ".join(b.text for b in values)
+    # Samaipata tambien cuenta si es el DOMICILIO (mismo OCR de la franja, sin leer nada mas).
+    if has_samaipata(place) or has_samaipata(_domicile_text(boxes)):
+        return True
+    return decide(place)
+
+
+_DOMICILE_STOP = ("OCUPACION", "LUGARDE", "HIJO", "ESTADO", "GRUPO", "SANGUINEO")
+
+
+def _domicile_text(boxes: list[Box]) -> str:
+    """Texto entre la etiqueta DOMICILIO y la siguiente etiqueta del reverso (puede ir arriba o
+    abajo del lugar de nacimiento segun la version de la cedula)."""
+    label = next((b for b in boxes if "DOMICIL" in _letters(b.text)), None)
+    if label is None:
+        return ""
+    below = sorted((b for b in boxes if b.cy > label.cy), key=lambda b: b.cy)
+    lines: list[str] = []
+    for b in below:
+        if any(s in _letters(b.text) for s in _DOMICILE_STOP) or _is_label(b.text):
+            break
+        lines.append(b.text)
+    return " ".join(lines)
 
 
 def _is_label(text: str) -> bool:

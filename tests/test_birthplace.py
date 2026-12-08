@@ -72,3 +72,42 @@ def test_a_truncated_word_still_matches():
     """El OCR puede comerse una letra: un texto mas corto que la palabra no debe dar False."""
     assert birthplace.decide("SAMAIPAT") is True
     assert birthplace.decide("SAMAIPTA") is True
+
+
+def test_domicile_in_samaipata_counts():
+    """Nacido en otro lugar pero con DOMICILIO en Samaipata: sigue siendo samaipateno."""
+    below_place = [  # version boliviana: lugar primero, domicilio debajo
+        box(30, "LUGAR DE NACIMIENTO", 200),
+        box(52, "SANTA CRUZ", 200),
+        box(90, "DOMICILIO", 200),
+        box(112, "C/ BOLIVAR S/N", 200),
+        box(134, "SAMAIPATA", 200),
+        box(180, "OCUPACION", 200),
+    ]
+    assert birthplace.from_new_boxes(below_place, 1000) is True
+    above_place = [  # version con domicilio arriba
+        box(10, "DOMICILIO", 200),
+        box(32, "C/ BOLIVAR S/N", 200),
+        box(54, "SAMAIPATA", 200),
+        box(120, "LUGAR DE NACIMIENTO", 200),
+        box(142, "COCHABAMBA", 200),
+    ]
+    assert birthplace.from_new_boxes(above_place, 1000) is True
+
+
+def test_domicile_elsewhere_and_samaipata_beyond_stop_label():
+    boxes = [
+        box(30, "LUGAR DE NACIMIENTO", 200),
+        box(52, "COCHABAMBA", 200),
+        box(90, "DOMICILIO", 200),
+        box(112, "C/ BOLIVAR S/N", 200),
+        box(180, "OCUPACION", 200),
+        box(202, "SAMAIPATA", 200),  # despues de otra etiqueta: no es domicilio
+    ]
+    assert birthplace.from_new_boxes(boxes, 1000) is False
+
+
+def test_any_samaipata_without_labels():
+    assert birthplace.any_samaipata([box(10, "C/ BOLIVAR"), box(40, "SAMAIPATA - FLORIDA")]) is True
+    assert birthplace.any_samaipata([box(10, "SANTA CRUZ"), box(40, "COCHABAMBA")]) is False
+    assert birthplace.any_samaipata([]) is False

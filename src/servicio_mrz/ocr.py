@@ -301,10 +301,16 @@ class MrzReader:
         engine = self._engine_ready()
         card, decisive = oldci.upright(engine, img)
         for rot in (card,) if decisive else (card, cv2.rotate(card, cv2.ROTATE_180)):
-            band = rot[: int(0.3 * rot.shape[0])]
-            boxes, width, _ = visual.read_boxes(engine, band, use_cls=False, native_det=True)
-            if any(birthplace._is_label(b.text) for b in boxes):
-                return birthplace.from_new_boxes(boxes, width)
+            # La franja debe llegar al final del DOMICILIO (cuenta como Samaipata igual que el
+            # lugar de nacimiento). La etiqueta baja si el domicilio ocupa varias lineas: si no
+            # aparece, se prueba una franja mas alta.
+            for frac in (0.34, 0.5):
+                band = rot[: int(frac * rot.shape[0])]
+                boxes, width, _ = visual.read_boxes(engine, band, use_cls=False, native_det=True)
+                if birthplace.any_samaipata(boxes):
+                    return True
+                if any(birthplace._is_label(b.text) for b in boxes):
+                    return birthplace.from_new_boxes(boxes, width)
         return None
 
     def read_visual(self, img: np.ndarray) -> dict | None:
