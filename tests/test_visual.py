@@ -190,6 +190,8 @@ def test_old_ci_date_tolerates_the_ocr_mangling_seen_on_real_cards():
         "Nacido el 15 de Abrllde 1990": date(1990, 4, 15),
         "Nacldo el 15deAbnil de 1990": date(1990, 4, 15),
         "Nacid o el 2D de Enero de 1985": date(1985, 1, 20),
+        "Nacido el 30 do Octubre do 2000": date(2000, 10, 30),  # "de" leido como "do"
+        "Nucldo 30 da 0chbre d 2000": date(2000, 10, 30),  # visto en una foto real de carnet
         "Nacido el 3 de Febrero de 1971": date(1971, 2, 3),
     }
     for text, expected in cases.items():

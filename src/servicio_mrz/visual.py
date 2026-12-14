@@ -117,7 +117,10 @@ def _name(text: str) -> str:
 
 
 def parse_date(text: str, today: date | None = None) -> date | None:
-    """dd/mm/aaaa, dd/MES/MON/aaaa (pasaporte) o 'd de Enero de aaaa' (cedula antigua)."""
+    """dd/mm/aaaa, dd/MES/MON/aaaa (pasaporte) o 'd de Enero de aaaa' (cedula antigua).
+
+    El OCR lee a veces 'de' como 'do'/'da'/'d' y la O del mes como cero ('30 da 0ctubre d 2000').
+    """
     today = today or today_in_bolivia()
     # una 'g' minuscula pegada a digitos es un 9 (medido: el ano '1989' leido como '198g'); se
     # cambia antes de pasar a mayusculas, donde ya no se distinguiria de la 'G' de un nombre
@@ -130,11 +133,12 @@ def parse_date(text: str, today: date | None = None) -> date | None:
         day, month, year = int(m[1]), int(m[2]), int(m[3])
     else:
         m = re.search(
-            r"([0-9OILlS][0-9OILlSD]?)\s*(?:DE\s*)?[/\-. ]*\s*([A-Z]{3,10})\s*(?:DE|[/\-. ])*\s*"
+            r"([0-9OILlS][0-9OILlSD]?)\s*(?:D[EOA]?\s*)?[/\-. ]*\s*(0?[A-Z]{3,10})\s*"
+            r"(?:D[EOA]?|[/\-. ])*\s*"
             r"(?:[A-Z]{3}\s*[/\-. ]*\s*)?([0-9OILlSBZ]{4})",
             t,
         )
-        month_found = _month_number(m[2]) if m else None
+        month_found = _month_number(m[2].replace("0", "O")) if m else None
         if m and month_found is not None:
             day, month, year = (
                 int(m[1].translate(_DAY_FIX)),
