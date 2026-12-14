@@ -291,7 +291,7 @@ class MrzReader:
         nacimiento o se agota `deadline`."""
         return oldci.read_old_ci(self._engine_ready(), images, deadline, detect_student)
 
-    def read_birthplace(self, img: np.ndarray) -> bool | None:
+    def read_birthplace(self, img: np.ndarray, exhaustive: bool = False) -> bool | None:
         """Cedula 2023 (reverso): True/False/None segun si el lugar de nacimiento es Samaipata.
 
         Solo lee la franja superior de la tarjeta, donde va "LUGAR DE NACIMIENTO". La tarjeta se
@@ -311,7 +311,12 @@ class MrzReader:
                     return True
                 if any(birthplace._is_label(b.text) for b in boxes):
                     return birthplace.from_new_boxes(boxes, width)
-        return None
+        if not exhaustive:
+            return None
+        # Modo exhaustivo (SAMAIPATENO_SI_NO_LEIDO): la franja no dio la etiqueta; se busca la
+        # palabra en TODA la tarjeta. Si tampoco aparece, no es samaipateno (False, no None).
+        boxes, _, _ = visual.read_boxes(engine, card, use_cls=False, native_det=True)
+        return birthplace.any_samaipata(boxes)
 
     def read_visual(self, img: np.ndarray) -> dict | None:
         """Campos IMPRESOS (OCR por etiqueta): respaldo cuando no hay MRZ legible (~1.7 s)."""

@@ -455,7 +455,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         t0 = time.monotonic()
                         try:
                             with trace.span("lugar_nacimiento") as step:
-                                samaipateno = await asyncio.to_thread(reader.read_birthplace, img)
+                                samaipateno = await asyncio.to_thread(
+                                    reader.read_birthplace, img, settings.samaipateno_si_no_leido
+                                )
                                 step["leido"] = samaipateno is not None
                             outcome = "no_leido" if samaipateno is None else "leido"
                         except Exception:  # noqa: BLE001 - un extra: nunca debe tumbar la lectura

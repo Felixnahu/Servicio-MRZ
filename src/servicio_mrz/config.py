@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     # Guarda en data/fallidas las fotos que no se pudieron leer, para medirlas despues. SOLO para
     # pruebas: son documentos reales; borrar la carpeta al terminar.
     save_failed_photos: bool = False
+    # Cedula 2023: si la franja superior no da el lugar, busca SAMAIPATA en toda la tarjeta y, si no
+    # aparece, devuelve isSamaipateno=false en vez de null. Para un totem con la camara mal
+    # enfocada (un vecino sin lectura queda como no samaipateno). Apagado por defecto.
+    samaipateno_si_no_leido: bool = False
     # OCR local de campos impresos (~1.7 s en un PC rapido, ~20 s en el totem). En el totem va en
     # false (iniciar.bat): las cedulas antiguas se leen con la plantilla de `old_ci_ocr`.
     visual_ocr: bool = True

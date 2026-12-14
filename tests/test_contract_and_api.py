@@ -362,7 +362,7 @@ def test_birthplace_is_read_after_a_valid_mrz_even_when_the_mrz_was_slow(monkeyp
         time.sleep(0.2)
         return Reading(result)
 
-    def fake_place(self, img):
+    def fake_place(self, img, exhaustive=False):
         calls.append(1)
         return True
 
